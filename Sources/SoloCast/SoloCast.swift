@@ -1,7 +1,7 @@
 import SwiftUI
 import AVFoundation
 import Accelerate
-import Carbon
+import KeyboardShortcuts
 import ServiceManagement
 import os
 
@@ -256,20 +256,10 @@ final class Processor: ObservableObject {
 
 // MARK: - Global mute hotkey
 
-/// Option-Command-M toggles mute from any app. Carbon hot keys need no Accessibility permission.
-enum Hotkey {
-    static var action: (() -> Void)?
-
-    static func register(_ action: @escaping () -> Void) {
-        self.action = action
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in Hotkey.action?(); return noErr }, 1, &spec, nil, nil)
-        var reference: EventHotKeyRef?
-        let status = RegisterEventHotKey(UInt32(kVK_ANSI_M), UInt32(cmdKey | optionKey),
-                                         EventHotKeyID(signature: 0x534C_4354, id: 1),  // "SLCT"
-                                         GetApplicationEventTarget(), 0, &reference)
-        if status != noErr { NSLog("SoloCast: mute hotkey unavailable (\(status)), another app may own it") }
-    }
+extension KeyboardShortcuts.Name {
+    /// Toggles mute from any app. Starts as Option-Command-M, as before it could be changed; the recorder in
+    /// the panel changes or clears it. Global hot keys need no Accessibility permission.
+    static let toggleMute = Self("toggleMute", initial: .init(.m, modifiers: [.command, .option]))
 }
 
 // MARK: - Hardware settings
@@ -295,9 +285,9 @@ final class Mic: ObservableObject {
     private var timer: Timer?
 
     /// Polls once a second: picks up plug/unplug and changes made in other apps.
-    func startPolling() {
+    @MainActor func startPolling() {
         processor.requestMicrophone()
-        Hotkey.register { [weak self] in
+        KeyboardShortcuts.onKeyDown(for: .toggleMute) { [weak self] in
             guard let self else { return }
             self.setMuted(!self.muted)
         }
@@ -525,6 +515,21 @@ struct Fader: View {
     }
 }
 
+/// Gives the panel's window the dark appearance. `.preferredColorScheme(.dark)` only reaches SwiftUI's own views;
+/// AppKit controls (the shortcut recorder, the sample-rate menu, the checkbox, the Quit button) follow the window,
+/// and in light mode drew dark text on the panel's dark background.
+struct DarkWindow: NSViewRepresentable {
+    final class AppearanceView: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+
+    func makeNSView(context: Context) -> NSView { AppearanceView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
 struct ContentView: View {
     @ObservedObject var mic: Mic
     @ObservedObject var processor: Processor
@@ -571,6 +576,11 @@ struct ContentView: View {
                     HStack { Spacer(); ReductionReadout(meters: processor.meters, visible: panelVisible) }
                 }
             }
+            HStack {
+                Text("Mute shortcut").font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
+                Spacer()
+                KeyboardShortcuts.Recorder(for: .toggleMute).controlSize(.small)
+            }
             footer
         }
         .padding(14)
@@ -578,9 +588,20 @@ struct ContentView: View {
         .background(LinearGradient(colors: [Color(red: 0.11, green: 0.11, blue: 0.14), Color(red: 0.05, green: 0.05, blue: 0.07)],
                                    startPoint: .top, endPoint: .bottom))
         .preferredColorScheme(.dark)
+        .background(DarkWindow())
         .onAppear { panelVisible = Self.panelIsVisible() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in
             panelVisible = Self.panelIsVisible()
+        }
+        // The shortcut recorder is the panel's only control that takes keyboard focus, so AppKit focuses it
+        // whenever the panel opens, which starts a recording. Take the focus back once AppKit has given it.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { notification in
+            guard let window = notification.object as? NSWindow else { return }
+            DispatchQueue.main.async {
+                if let editor = window.firstResponder as? NSTextView, editor.delegate is KeyboardShortcuts.RecorderCocoa {
+                    window.makeFirstResponder(nil)
+                }
+            }
         }
     }
 
@@ -612,7 +633,7 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
             .disabled(mic.id == nil)
-            .help("Mute (⌥⌘M from any app)")
+            .help(KeyboardShortcuts.getShortcut(for: .toggleMute).map { "Mute (\($0) from any app)" } ?? "Mute")
             .accessibilityLabel(mic.muted ? "Unmute" : "Mute")
         }
     }

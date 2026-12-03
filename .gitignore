@@ -1,2 +1,4 @@
 SoloCast.app/
+.build/
+.swiftpm/
 .DS_Store
