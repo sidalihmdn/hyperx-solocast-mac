@@ -3,10 +3,14 @@
 set -e
 cd "$(dirname "$0")"
 # Package.swift sets macOS 13 as the deployment target, so the app also launches on older systems than the build Mac.
-swift build -c release --product SoloCast
+# Swift Build, the default from Swift 6.4, makes packages look for their resource bundles in Contents/Resources.
+# The native build system, the default before it, looks at the top of SoloCast.app, where codesign refuses them,
+# and then in this Mac's .build, so its app crashes on opening the panel anywhere else.
+BUILD="swift build -c release --build-system swiftbuild"
+$BUILD --product SoloCast
 mkdir -p SoloCast.app/Contents/MacOS SoloCast.app/Contents/Resources
 cp AppIcon.icns SoloCast.app/Contents/Resources/
-BIN="$(swift build -c release --show-bin-path)"
+BIN="$($BUILD --show-bin-path)"
 cp "$BIN/SoloCast" SoloCast.app/Contents/MacOS/SoloCast
 # Packages' resource bundles (KeyboardShortcuts' localized strings); the app crashes on opening the panel without them.
 for bundle in "$BIN"/*.bundle; do
