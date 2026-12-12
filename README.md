@@ -24,9 +24,9 @@ The gate, EQ and compressor use Apple's built-in audio units. The processed soun
 
 ## Requirements
 
-- macOS 13 or later (developed on macOS 27, Apple silicon)
-- Swift 6.2 or later, from Xcode 26 or later or its Command Line Tools: `xcode-select --install`
-- Network access for the first build, which downloads the [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) package
+- macOS 13 or later to run the app (developed on macOS 27, Apple silicon)
+- [Xcode](https://developer.apple.com/xcode/) 26 or later to build it. The Command Line Tools alone are not enough: [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) uses SwiftUI macros, whose compiler plugins only come with Xcode. If `xcode-select -p` prints `/Library/Developer/CommandLineTools`, switch to Xcode with `sudo xcode-select -s /Applications/Xcode.app`.
+- Network access for the first build, which downloads KeyboardShortcuts
 - [Homebrew](https://brew.sh), to install BlackHole
 
 ## Install
