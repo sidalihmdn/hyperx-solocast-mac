@@ -579,7 +579,7 @@ struct ContentView: View {
             HStack {
                 Text("Mute shortcut").font(.system(size: 11)).foregroundStyle(.white.opacity(0.7))
                 Spacer()
-                KeyboardShortcuts.Recorder(for: .toggleMute).controlSize(.small)
+                KeyboardShortcuts.Recorder(for: .toggleMute) { muteShortcut = $0 }.controlSize(.small)
             }
             footer
         }
@@ -606,6 +606,8 @@ struct ContentView: View {
     }
 
     @State private var panelVisible = false
+    /// For the mute button's tooltip. KeyboardShortcuts doesn't publish changes, so the recorder reports them.
+    @State private var muteShortcut = KeyboardShortcuts.getShortcut(for: .toggleMute)
 
     /// The panel is this app's only window besides the menu bar icon's own status bar window.
     static func panelIsVisible() -> Bool {
@@ -633,7 +635,7 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
             .disabled(mic.id == nil)
-            .help(KeyboardShortcuts.getShortcut(for: .toggleMute).map { "Mute (\($0) from any app)" } ?? "Mute")
+            .help(muteShortcut.map { "Mute (\($0.description) from any app)" } ?? "Mute")
             .accessibilityLabel(mic.muted ? "Unmute" : "Mute")
         }
     }
