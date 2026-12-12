@@ -25,7 +25,8 @@ The gate, EQ and compressor use Apple's built-in audio units. The processed soun
 ## Requirements
 
 - macOS 13 or later (developed on macOS 27, Apple silicon)
-- Xcode Command Line Tools, for the Swift compiler: `xcode-select --install`
+- Swift 6.2 or later, from Xcode 26 or later or its Command Line Tools: `xcode-select --install`
+- Network access for the first build, which downloads the [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) package
 - [Homebrew](https://brew.sh), to install BlackHole
 
 ## Install
@@ -95,4 +96,4 @@ Devices that do not expose gain or mute to macOS will show those controls withou
 - Audio runs through `AVAudioEngine`: microphone, EQ, Apple's dynamics processor (its expander is the gate), then the output.
 - `AVAudioEngine` cannot use two different devices for input and output, so the app joins the mic and BlackHole into one private aggregate device. It is hidden from other apps and removed when the app quits.
 
-The app's code is in one file, `Sources/SoloCast/SoloCast.swift`, built as a Swift package so it can use other packages. `build.sh` runs `swift build` and wraps the result in `SoloCast.app`. The icon is drawn by `make-icon.swift`; run `swift make-icon.swift` to regenerate `AppIcon.icns` after changing it.
+The app's code is in one file, `Sources/SoloCast/SoloCast.swift`, built as a Swift package so it can use other packages. `build.sh` runs `swift build` with the Swift Build build system, so package resources land in `SoloCast.app/Contents/Resources` where the app looks for them, and wraps the result in `SoloCast.app`. The icon is drawn by `make-icon.swift`; run `swift make-icon.swift` to regenerate `AppIcon.icns` after changing it.
