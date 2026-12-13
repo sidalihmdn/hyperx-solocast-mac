@@ -2,10 +2,23 @@
 # Builds SoloCast.app next to this script, then runs the self-check against the mic.
 set -e
 cd "$(dirname "$0")"
+# Swift Build, the default from Swift 6.4, makes packages look for their resource bundles in Contents/Resources.
+# The native build system, the default before it, looks at the top of SoloCast.app, where codesign refuses them,
+# and then in this Mac's .build, so its app crashes on opening the panel anywhere else.
+# The triple sets macOS 13 as the deployment target, as Package.swift does, so the app also launches on older systems
+# than the build Mac. Swift 6.2's Swift Build ignores Package.swift for this and targets the build Mac's own version.
+BUILD="swift build -c release --build-system swiftbuild --triple $(uname -m)-apple-macosx13.0"
+$BUILD --product SoloCast
 mkdir -p SoloCast.app/Contents/MacOS SoloCast.app/Contents/Resources
 cp AppIcon.icns SoloCast.app/Contents/Resources/
-# Explicit target: swiftc's default deployment version came out newer than the running OS, so the app refused to launch.
-swiftc -O -parse-as-library -target "$(uname -m)-apple-macos13.0" SoloCast.swift -o SoloCast.app/Contents/MacOS/SoloCast
+BIN="$($BUILD --show-bin-path)"
+cp "$BIN/SoloCast" SoloCast.app/Contents/MacOS/SoloCast
+# Packages' resource bundles (KeyboardShortcuts' localized strings); the app crashes on opening the panel without them.
+for bundle in "$BIN"/*.bundle; do
+    [ -e "$bundle" ] || continue
+    rm -rf "SoloCast.app/Contents/Resources/$(basename "$bundle")"
+    cp -R "$bundle" SoloCast.app/Contents/Resources/
+done
 cat > SoloCast.app/Contents/Info.plist <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
